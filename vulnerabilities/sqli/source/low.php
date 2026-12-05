@@ -6,9 +6,12 @@ if( isset( $_REQUEST[ 'Submit' ] ) ) {
 
 	switch ($_DVWA['SQLI_DB']) {
 		case MYSQL:
-			// Check database
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = '$id';";
-			$result = mysqli_query($GLOBALS["___mysqli_ston"],  $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '</pre>' );
+			// Check database with a prepared statement so the ID cannot alter the query
+			$query  = "SELECT first_name, last_name FROM users WHERE user_id = ?;";
+			$data = mysqli_prepare( $GLOBALS["___mysqli_ston"], $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '</pre>' );
+			mysqli_stmt_bind_param( $data, 's', $id );
+			mysqli_stmt_execute( $data ) or die( '<pre>' . mysqli_stmt_error( $data ) . '</pre>' );
+			$result = mysqli_stmt_get_result( $data );
 
 			// Get results
 			while( $row = mysqli_fetch_assoc( $result ) ) {
@@ -28,10 +31,16 @@ if( isset( $_REQUEST[ 'Submit' ] ) ) {
 			#$sqlite_db_connection = new SQLite3($_DVWA['SQLITE_DB']);
 			#$sqlite_db_connection->enableExceptions(true);
 
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = '$id';";
+			$query  = "SELECT first_name, last_name FROM users WHERE user_id = :id;";
 			#print $query;
 			try {
-				$results = $sqlite_db_connection->query($query);
+				$stmt = $sqlite_db_connection->prepare( $query );
+				if( $stmt !== false ) {
+					$stmt->bindValue( ':id', $id, SQLITE3_TEXT );
+					$results = $stmt->execute();
+				} else {
+					$results = false;
+				}
 			} catch (Exception $e) {
 				echo 'Caught exception: ' . $e->getMessage();
 				exit();
